@@ -1,3 +1,4 @@
+import { mergeEvents } from '../lib/event-history';
 import { useEffect } from 'react';
 import { updateWorkspace } from '../lib/research-store';
 import { snapshotEvents } from '../lib/research-changes';
@@ -15,12 +16,10 @@ export function useCaptureResearch(snapshot: ResearchSnapshot) {
         JSON.stringify(previous?.news) === JSON.stringify(snapshot.news)
       )
         return state;
-      const known = new Set(state.events.map((e) => e.id));
-      const events = snapshotEvents(previous, snapshot).filter((e) => !known.has(e.id));
       return {
         ...state,
         snapshots: { ...state.snapshots, [snapshot.symbol]: [...history, snapshot].slice(-200) },
-        events: [...events, ...state.events].slice(0, 2000),
+        events: mergeEvents(state.events, snapshotEvents(previous, snapshot), 'live'),
       };
     }).catch((e) => console.error('保存研究快照失败', e));
   }, [snapshot.symbol, snapshot.quant, snapshot.news, snapshot.deep]);

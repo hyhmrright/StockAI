@@ -10,5 +10,5 @@ pre-push:
       run: bun tsc --noEmit
       fail_text: "TypeScript type errors found. Fix them before pushing."
     rust-check:
-      run: command -v cargo &>/dev/null && cargo check --manifest-path src-tauri/Cargo.toml || echo "cargo not found, skipping Rust check"
+      run: if command -v cargo >/dev/null 2>&1; then cargo check --manifest-path src-tauri/Cargo.toml; else echo "cargo not found, skipping Rust check"; fi
       fail_text: "Rust compilation errors found. Fix them before pushing."

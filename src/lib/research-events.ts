@@ -1,4 +1,5 @@
-import { readWorkspace, updateWorkspace } from './research-store';
+import { mergeEvents } from './event-history';
+import { updateWorkspace } from './research-store';
 import { readPreference } from './research-preferences';
 import { fetchMarketBundle, fetchAnnouncements } from './ipc';
 import { snapshotEvents } from './research-changes';
@@ -6,7 +7,6 @@ import type { ResearchEvent } from '../../shared/types';
 /** 用户显式刷新关注列表；只抓材料，不自动调用模型。 */
 export async function refreshResearchEvents() {
   const watchlist = (await readPreference<{ sym: string }[]>('watchlist')) ?? [];
-  const state = await readWorkspace();
   const events: ResearchEvent[] = [];
   let failed = 0;
   for (let i = 0; i < watchlist.length; i += 3)
@@ -38,13 +38,6 @@ export async function refreshResearchEvents() {
         }
       }),
     );
-  const known = new Set(state.events.map((e) => e.id));
-  await updateWorkspace((s) => ({
-    ...s,
-    events: [
-      ...events.filter((e) => !known.has(e.id) && !s.events.some((x) => x.id === e.id)),
-      ...s.events,
-    ].slice(0, 2000),
-  }));
+  await updateWorkspace((s) => ({ ...s, events: mergeEvents(s.events, events, 'live') }));
   if (failed) throw new Error(`${failed} symbols failed`);
 }

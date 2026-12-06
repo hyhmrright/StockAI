@@ -1,3 +1,4 @@
+import { mergeEvents } from './event-history';
 import { isTauri } from '@tauri-apps/api/core';
 import { getDb } from './db';
 import { readPreference, notifyRestore } from './research-preferences';
@@ -167,7 +168,8 @@ export async function restoreBackup(input: unknown) {
   await updateWorkspace(
     (current) => {
       const merged = { ...emptyWorkspace(), ...current };
-      for (const k of ['notes', 'ledger', 'documents', 'events', 'savedScreens'] as const) {
+      merged.events = mergeEvents(current.events, backup.workspace.events, 'backup');
+      for (const k of ['notes', 'ledger', 'documents', 'savedScreens'] as const) {
         const existing = new Set(current[k].map((x) => x.id));
         (merged[k] as { id: string }[]) = [
           ...current[k],
