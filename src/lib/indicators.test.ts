@@ -16,17 +16,17 @@ describe('sma', () => {
 });
 
 describe('ema', () => {
-  it('第一个有效值等于前 N 个平均', () => {
+  it('首价递推并隐藏预热期', () => {
     const out = ema([1, 2, 3, 4, 5], 3);
     expect(out[0]).toBeNull();
     expect(out[1]).toBeNull();
-    expect(out[2]).toBeCloseTo(2, 5); // 起步用 SMA(1,2,3)
+    expect(out[2]).toBeCloseTo(2.25, 5);
   });
 
   it('EMA 公式 alpha = 2/(N+1)', () => {
     const out = ema([1, 2, 3, 4, 5], 3);
-    // EMA[3] = SMA(1..3) * (1-alpha) + 4 * alpha; alpha=0.5
-    expect(out[3]).toBeCloseTo(2 * 0.5 + 4 * 0.5, 5);
+    // EMA[3] = EMA[2] * (1-alpha) + 4 * alpha; alpha=0.5
+    expect(out[3]).toBeCloseTo(2.25 * 0.5 + 4 * 0.5, 5);
   });
 });
 
