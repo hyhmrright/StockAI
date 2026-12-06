@@ -7,7 +7,7 @@ function generateTrendingKline(days: number, startPrice: number, endPrice: numbe
   const dailyReturn = (endPrice / startPrice) ** (1 / days) - 1;
   let price = startPrice;
   for (let i = 0; i < days; i++) {
-    const noise = price * 0.005 * (Math.random() * 2 - 1);
+    const noise = price * (i % 2 === 0 ? 0.003 : -0.003);
     const close = price * (1 + dailyReturn) + noise;
     points.push({
       time: 1700000000 + i * 86400,
