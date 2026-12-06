@@ -20,5 +20,16 @@
       "suggestion": 4
     },
     "scope": "whole project (~24.8k non-test lines, 358 .ts/.tsx/.rs)"
+  },
+  {
+    "date": "2026-12-06",
+    "mode": "Test Quality Review",
+    "score": 84,
+    "findings": {
+      "critical": 0,
+      "warning": 3,
+      "suggestion": 1
+    },
+    "scope": "whole repository at df5a3cb"
   }
 ]
