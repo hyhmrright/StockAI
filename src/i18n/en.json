@@ -462,6 +462,7 @@
   "research_cash": "Cash balance",
   "research_realized": "Realized P/L",
   "research_import": "Import",
+  "research_skipped_news": "Invalid snapshot news entries skipped in this export: {count}. Local data is unchanged.",
   "research_export": "Export",
   "research_refresh": "Refresh",
   "research_peers_hint": "Enter 2–5 comma-separated symbols; choose comparable peers.",

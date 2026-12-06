@@ -462,6 +462,7 @@
   "research_cash": "現金残高",
   "research_realized": "実現損益",
   "research_import": "インポート",
+  "research_skipped_news": "今回のエクスポートでは無効なスナップショットのニュースを {count} 件除外しました。ローカルデータは変更していません。",
   "research_export": "エクスポート",
   "research_refresh": "更新",
   "research_peers_hint": "比較する2〜5銘柄をカンマで入力",

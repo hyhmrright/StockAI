@@ -147,7 +147,7 @@ export function validateBackup(input: unknown): Backup {
     alerts: b.alerts,
   };
 }
-export async function createBackup(): Promise<Backup> {
+export async function createBackup(onSkippedNews?: (count: number) => void): Promise<Backup> {
   const tables: Tables = { analysis_records: [], master_signals: [], positions: [] };
   let watchlist: unknown, alerts: unknown;
   if (isTauri()) {
@@ -157,15 +157,29 @@ export async function createBackup(): Promise<Backup> {
     watchlist = await readPreference('watchlist');
     alerts = await readPreference('price_alerts');
   }
-  return {
+  // readWorkspace parses a fresh copy. Never persist these export-only edits.
+  const workspace = await readWorkspace();
+  let skipped = 0;
+  for (const history of Object.values(workspace.snapshots)) {
+    if (!Array.isArray(history)) throw new Error('Invalid snapshots');
+    for (const snapshot of history) {
+      if (!Array.isArray(snapshot?.news)) throw new Error('Invalid snapshots');
+      const valid = snapshot.news.filter(isStockNews);
+      skipped += snapshot.news.length - valid.length;
+      snapshot.news = valid;
+    }
+  }
+  const backup = validateBackup({
     format: 'stockai-backup',
     version: 1,
     createdAt: Date.now(),
-    workspace: await readWorkspace(),
+    workspace,
     tables,
     watchlist,
     alerts,
-  };
+  });
+  onSkippedNews?.(skipped);
+  return backup;
 }
 /** 合并恢复可重试且不覆盖已有持仓；每张表用单条 SQL，失败保留完整备份供重试。 */
 export async function restoreBackup(input: unknown) {

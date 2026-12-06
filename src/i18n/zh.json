@@ -462,6 +462,7 @@
   "research_cash": "现金余额",
   "research_realized": "已实现盈亏",
   "research_import": "导入",
+  "research_skipped_news": "本次导出跳过了 {count} 条无效的快照新闻，本地原件未改动。",
   "research_export": "导出",
   "research_refresh": "刷新",
   "research_peers_hint": "输入 2–5 个股票代码，以逗号分隔；同行由你选择。",
