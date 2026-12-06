@@ -139,3 +139,38 @@ describe('invalid import is atomic', () => {
     },
   );
 });
+
+it('skips only broken news in the export and restores all valid data into empty storage', async () => {
+  const item = { title: 'Keep', url: '', date: '', content: '', source: 'wire' };
+  const snapshots = {
+    A: [
+      { symbol: 'A', capturedAt: 1, news: [null, item] },
+      { symbol: 'A', capturedAt: 2, news: [item] },
+    ],
+    B: [{ symbol: 'B', capturedAt: 3, news: [{ ...item, url: 123 }] }],
+  };
+  const original = JSON.stringify({ ...emptyWorkspace(), peers: ['A'], snapshots });
+  localStorage.setItem('stockai-research', original);
+  let skipped = 0;
+  const backup = await createBackup((n) => {
+    skipped = n;
+  });
+  expect(skipped).toBe(2);
+  expect(localStorage.getItem('stockai-research')).toBe(original);
+  localStorage.clear();
+  await restoreBackup(JSON.parse(JSON.stringify(backup)));
+  const restored = await readWorkspace();
+  expect(restored.peers).toEqual(['A']);
+  expect(restored.snapshots).toEqual({
+    A: [{ ...snapshots.A[0], news: [item] }, snapshots.A[1]],
+    B: [{ ...snapshots.B[0], news: [] }],
+  });
+});
+
+it('refuses export when data outside snapshot news fails import validation', async () => {
+  const raw = JSON.stringify({ ...emptyWorkspace(), events: [{ id: 'bad' }] });
+  localStorage.setItem('stockai-research', raw);
+  await expect(createBackup()).rejects.toThrow('Invalid events');
+  expect(localStorage.getItem('stockai-research')).toBe(raw);
+  localStorage.clear();
+});
