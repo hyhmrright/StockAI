@@ -349,9 +349,8 @@ async fn invoke_sidecar(
     .await
 }
 
-#[cfg_attr(mobile, tauri::mobile_entry_point)]
-pub fn run() {
-    let migrations = vec![
+fn migrations() -> Vec<Migration> {
+    vec![
         Migration {
             version: 1,
             description: "create analysis_records table",
@@ -394,8 +393,38 @@ pub fn run() {
             sql: include_str!("../migrations/007_backup_restore.sql"),
             kind: MigrationKind::Up,
         },
-    ];
+    ]
+}
 
+#[test]
+fn desktop_migrations_match_sql_files() {
+    let mut files: Vec<_> = std::fs::read_dir(concat!(env!("CARGO_MANIFEST_DIR"), "/migrations"))
+        .unwrap()
+        .map(|entry| entry.unwrap().path())
+        .filter(|path| path.extension().is_some_and(|ext| ext == "sql"))
+        .collect();
+    files.sort();
+    let registered = migrations();
+    assert_eq!(files.len(), registered.len());
+    let mut previous = 0;
+    for (file, migration) in files.iter().zip(registered) {
+        let name = file.file_name().unwrap().to_str().unwrap();
+        let version: i64 = name.split_once('_').unwrap().0.parse().unwrap();
+        assert!(version > previous, "{name}");
+        assert_eq!(migration.version, version, "{name}");
+        assert!(matches!(migration.kind, MigrationKind::Up), "{name}");
+        assert_eq!(
+            migration.sql,
+            std::fs::read_to_string(file).unwrap(),
+            "{name}"
+        );
+        previous = version;
+    }
+}
+
+#[cfg_attr(mobile, tauri::mobile_entry_point)]
+pub fn run() {
+    let migrations = migrations();
     let mut builder = tauri::Builder::default().manage(RunningJobs::default());
 
     // 自动更新器仅桌面端可用，移动端不编译该插件

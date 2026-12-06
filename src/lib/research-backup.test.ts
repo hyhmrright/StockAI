@@ -60,3 +60,36 @@ describe('backup and restore', () => {
     expect(validated).not.toHaveProperty('app_settings');
   });
 });
+
+it('keeps newest events and local read state across capped restores and a price alert', async () => {
+  localStorage.clear();
+  const { recordPriceEvent } = await import('./record-price-event');
+  const event = (i: number) => ({
+    id: String(i),
+    symbol: 'A',
+    title: 'test',
+    kind: 'price' as const,
+    date: new Date(i * 1000).toISOString(),
+    read: false,
+  });
+  const backup = await createBackup();
+  backup.workspace.events = [event(2001), event(2001), event(2000), event(0)];
+  const local = Array.from({ length: 2000 }, (_, i) => event(2000 - i));
+  local[0].read = true;
+  await updateWorkspace((s) => ({ ...s, events: local }));
+  for (let i = 0; i < 2; i++) {
+    await restoreBackup(backup);
+    expect((await readWorkspace()).events).toEqual([event(2001), ...local.slice(0, -1)]);
+  }
+  recordPriceEvent(
+    { symbol: 'A', price: 2, timestamp: 2002 } as Parameters<typeof recordPriceEvent>[0],
+    'upper',
+    1,
+  );
+  await restoreBackup(backup);
+  expect((await readWorkspace()).events).toEqual([
+    expect.objectContaining({ id: 'price:A:upper:2002' }),
+    event(2001),
+    ...local.slice(0, -2),
+  ]);
+});
