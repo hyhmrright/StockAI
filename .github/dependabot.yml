@@ -1,6 +1,23 @@
 version: 2
+multi-ecosystem-groups:
+  tauri:
+    schedule:
+      interval: weekly
+
 updates:
-  # 每个生态的 patch/minor 合并成一个 PR，避免每周几十个单包 PR 淹没列表；
+  # Tauri 的 JS 包和对应 Rust crate 必须保持主、次版本一致。
+  # 包括 major 在内一起提 PR，由三平台构建检查兼容性。
+  - package-ecosystem: bun
+    directory: /
+    patterns: ['@tauri-apps/*']
+    multi-ecosystem-group: tauri
+
+  - package-ecosystem: cargo
+    directory: /src-tauri
+    patterns: ['tauri', 'tauri-*']
+    multi-ecosystem-group: tauri
+
+  # 其余依赖按生态分组。每个生态的 patch/minor 合并成一个 PR，避免每周几十个单包 PR 淹没列表；
   # major 不分组、单独开 PR——破坏性变更必须人工读 changelog
   # （如 lightweight-charts v4→v5 的 series API 迁移）。
   - package-ecosystem: bun
@@ -11,6 +28,7 @@ updates:
       bun-minor-patch:
         update-types: [minor, patch]
     ignore:
+      - dependency-name: "@tauri-apps/*"
       # chromium-bidi 的版本不是我们选的，由 playwright-core 的预打包产物决定：
       # coreBundle.js 硬编码 require("chromium-bidi/lib/cjs/bidiMapper/BidiMapper")，
       # 而该目录自 16.0.0 起就没了（16 挪到 lib/、17 的 gn migration 挪到
@@ -27,6 +45,9 @@ updates:
     directory: /src-tauri
     schedule:
       interval: weekly
+    ignore:
+      - dependency-name: tauri
+      - dependency-name: "tauri-*"
     groups:
       cargo-minor-patch:
         update-types: [minor, patch]
