@@ -1,3 +1,4 @@
+import { computeRSI } from '../../shared/rsi';
 import { computeEMA, computeMACD } from '../../shared/macd';
 /**
  * 简单移动平均（SMA）
@@ -52,29 +53,7 @@ export function macd(
  * RSI = 100 - 100 / (1 + RS)，RS = 平均涨幅 / 平均跌幅
  */
 export function rsi(closes: number[], period = 14): (number | null)[] {
-  const out: (number | null)[] = new Array(closes.length).fill(null);
-  if (closes.length <= period) return out;
-
-  let gainSum = 0,
-    lossSum = 0;
-  for (let i = 1; i <= period; i++) {
-    const d = closes[i] - closes[i - 1];
-    if (d >= 0) gainSum += d;
-    else lossSum -= d;
-  }
-  let avgGain = gainSum / period;
-  let avgLoss = lossSum / period;
-  out[period] = avgLoss === 0 ? 100 : 100 - 100 / (1 + avgGain / avgLoss);
-
-  for (let i = period + 1; i < closes.length; i++) {
-    const d = closes[i] - closes[i - 1];
-    const g = d >= 0 ? d : 0;
-    const l = d < 0 ? -d : 0;
-    avgGain = (avgGain * (period - 1) + g) / period;
-    avgLoss = (avgLoss * (period - 1) + l) / period;
-    out[i] = avgLoss === 0 ? 100 : 100 - 100 / (1 + avgGain / avgLoss);
-  }
-  return out;
+  return computeRSI(closes, period).map((value, i) => (i < period ? null : value));
 }
 
 /**

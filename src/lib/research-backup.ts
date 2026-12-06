@@ -3,7 +3,8 @@ import { isTauri } from '@tauri-apps/api/core';
 import { getDb } from './db';
 import { readPreference, notifyRestore } from './research-preferences';
 import { readWorkspace, updateWorkspace, emptyWorkspace } from './research-store';
-import { computeLedger } from './research-ledger';
+import { isStockNews } from './research-changes';
+import { computeLedger, validateLedgerImport } from './research-ledger';
 import type { ResearchWorkspace } from '../../shared/types';
 const TABLES = {
   analysis_records: [
@@ -92,7 +93,11 @@ export function validateBackup(input: unknown): Backup {
       !Array.isArray(rows) ||
       rows.some(
         (r) =>
-          !r || r.symbol !== symbol || !Number.isFinite(r.capturedAt) || !Array.isArray(r.news),
+          !r ||
+          r.symbol !== symbol ||
+          !Number.isFinite(r.capturedAt) ||
+          !Array.isArray(r.news) ||
+          !r.news.every(isStockNews),
       )
     )
       throw new Error('Invalid snapshots');
@@ -120,7 +125,7 @@ export function validateBackup(input: unknown): Backup {
     )
   )
     throw new Error('Invalid pricing');
-  computeLedger(b.workspace.ledger);
+  validateLedgerImport(b.workspace.ledger);
   // 只复制白名单字段，配置与密钥即使夹带也不会被恢复。
   return {
     format: b.format,

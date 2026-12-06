@@ -152,3 +152,17 @@ describe('analyzeTechnical', () => {
     expect(result.composite.signal).toBe('bearish');
   });
 });
+
+test('collapsed Bollinger bands contribute no directional score', () => {
+  for (const prefix of [
+    Array(80).fill(10),
+    Array.from({ length: 80 }, (_, i) => 9 + 2 * (i % 2)),
+  ]) {
+    const result = analyzeTechnical(makeKline([...prefix, ...Array(20).fill(10)]));
+    expect(result.subSignals.find((s) => s.name === 'mean_reversion')).toMatchObject({
+      signal: 'neutral',
+      score: 0,
+      details: { bb_position: 'within', bb_lower: 10, bb_upper: 10 },
+    });
+  }
+});
