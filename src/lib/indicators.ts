@@ -1,3 +1,4 @@
+import { computeEMA, computeMACD } from '../../shared/macd';
 /**
  * 简单移动平均（SMA）
  * 不足周期的位置返回 null（便于图表跳过绘制）
@@ -18,22 +19,10 @@ export function sma(values: number[], period: number): (number | null)[] {
 
 /**
  * 指数移动平均（EMA）
- * 起步用 SMA(N) 作为种子，之后用 EMA[t] = EMA[t-1] * (1-α) + price[t] * α，α = 2 / (N+1)
+ * 从首个价格开始递推，图表隐藏预热期。
  */
 export function ema(values: number[], period: number): (number | null)[] {
-  const out: (number | null)[] = new Array(values.length).fill(null);
-  if (period <= 0 || values.length < period) return out;
-
-  const alpha = 2 / (period + 1);
-  let seed = 0;
-  for (let i = 0; i < period; i++) seed += values[i];
-  let prev = seed / period;
-  out[period - 1] = prev;
-  for (let i = period; i < values.length; i++) {
-    prev = prev * (1 - alpha) + values[i] * alpha;
-    out[i] = prev;
-  }
-  return out;
+  return computeEMA(values, period).map((v, i) => (period <= 0 || i < period - 1 ? null : v));
 }
 
 /**
@@ -48,43 +37,14 @@ export function macd(
   long = 26,
   signal = 9,
 ): { dif: (number | null)[]; dea: (number | null)[]; hist: (number | null)[] } {
-  const emaShort = ema(closes, short);
-  const emaLong = ema(closes, long);
-  const dif: (number | null)[] = closes.map((_, i) => {
-    const a = emaShort[i],
-      b = emaLong[i];
-    return a == null || b == null ? null : a - b;
-  });
-
-  // DEA = EMA(DIF, signal)，只在 DIF 有值后开始
-  const dea: (number | null)[] = new Array(closes.length).fill(null);
-  const alpha = 2 / (signal + 1);
-  let seedSum = 0,
-    seedCount = 0,
-    prev: number | null = null;
-  for (let i = 0; i < closes.length; i++) {
-    const v = dif[i];
-    if (v == null) continue;
-    if (prev == null) {
-      seedSum += v;
-      seedCount++;
-      if (seedCount >= signal) {
-        prev = seedSum / signal;
-        dea[i] = prev;
-      }
-    } else {
-      prev = prev * (1 - alpha) + v * alpha;
-      dea[i] = prev;
-    }
-  }
-
-  const hist: (number | null)[] = closes.map((_, i) => {
-    const a = dif[i],
-      b = dea[i];
-    return a == null || b == null ? null : (a - b) * 2;
-  });
-
-  return { dif, dea, hist };
+  const { macdLine, signalLine, histogram } = computeMACD(closes, short, long, signal);
+  const start = short <= 0 || long <= 0 ? Infinity : Math.max(short, long) - 1;
+  const ready = signal <= 0 ? Infinity : start + signal - 1;
+  return {
+    dif: macdLine.map((v, i) => (i < start ? null : v)),
+    dea: signalLine.map((v, i) => (i < ready ? null : v)),
+    hist: histogram.map((v, i) => (i < ready ? null : 2 * v)),
+  };
 }
 
 /**

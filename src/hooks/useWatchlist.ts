@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { getStore } from '../lib/store';
+import { readPreference, writePreference, onRestore } from '../lib/research-preferences';
 
 export interface WatchlistItem {
   sym: string;
@@ -24,22 +24,20 @@ export function useWatchlist() {
   useEffect(() => {
     async function init() {
       try {
-        const store = await getStore();
-        const saved = await store.get<WatchlistItem[]>(STORE_KEY);
+        const saved = await readPreference<WatchlistItem[]>(STORE_KEY);
         if (saved && saved.length > 0) setItems(saved);
       } catch (e) {
         console.error('加载关注列表失败:', e);
       }
     }
     init();
+    return onRestore(init);
   }, []);
 
   async function save(next: WatchlistItem[]) {
     setItems(next);
     try {
-      const store = await getStore();
-      await store.set(STORE_KEY, next);
-      await store.save();
+      await writePreference(STORE_KEY, next);
     } catch (e) {
       console.error('保存关注列表失败:', e);
     }

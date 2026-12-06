@@ -1,3 +1,5 @@
+import { computeEMA, computeMACD } from '../../shared/macd';
+export { computeEMA, computeMACD };
 import type { KlinePoint } from '../../shared/types';
 import type { Signal, SubSignal, TechnicalResult } from './types';
 import { TRADING_DAYS_PER_YEAR } from '../../shared/constants';
@@ -29,15 +31,6 @@ const SIGNAL_THRESHOLD = {
   composite: 15,
 } as const;
 
-export function computeEMA(data: number[], period: number): number[] {
-  const k = 2 / (period + 1);
-  const result: number[] = [data[0]];
-  for (let i = 1; i < data.length; i++) {
-    result.push(data[i] * k + result[i - 1] * (1 - k));
-  }
-  return result;
-}
-
 export function computeRSI(closes: number[], period: number): number[] {
   const result: number[] = new Array(closes.length).fill(50);
   if (closes.length < period + 1) return result;
@@ -62,20 +55,6 @@ export function computeRSI(closes: number[], period: number): number[] {
     result[i] = avgLoss === 0 ? 100 : 100 - 100 / (1 + avgGain / avgLoss);
   }
   return result;
-}
-
-export function computeMACD(
-  closes: number[],
-  fast = 12,
-  slow = 26,
-  signalPeriod = 9,
-): { macdLine: number[]; signalLine: number[]; histogram: number[] } {
-  const emaFast = computeEMA(closes, fast);
-  const emaSlow = computeEMA(closes, slow);
-  const macdLine = emaFast.map((v, i) => v - emaSlow[i]);
-  const signalLine = computeEMA(macdLine, signalPeriod);
-  const histogram = macdLine.map((v, i) => v - signalLine[i]);
-  return { macdLine, signalLine, histogram };
 }
 
 export function computeBollingerBands(

@@ -1,6 +1,6 @@
 import { isTauri } from '@tauri-apps/api/core';
 import { getDb } from './db';
-import { getStore } from './store';
+import { readPreference, notifyRestore } from './research-preferences';
 import { readWorkspace, updateWorkspace, emptyWorkspace } from './research-store';
 import { computeLedger } from './research-ledger';
 import type { ResearchWorkspace } from '../../shared/types';
@@ -148,9 +148,8 @@ export async function createBackup(): Promise<Backup> {
     const db = await getDb();
     for (const key of Object.keys(TABLES) as (keyof Tables)[])
       tables[key] = await db.select(`SELECT ${TABLES[key].join(',')} FROM ${key}`);
-    const store = await getStore();
-    watchlist = await store.get('watchlist');
-    alerts = await store.get('price_alerts');
+    watchlist = await readPreference('watchlist');
+    alerts = await readPreference('price_alerts');
   }
   return {
     format: 'stockai-backup',
@@ -165,78 +164,69 @@ export async function createBackup(): Promise<Backup> {
 /** 合并恢复可重试且不覆盖已有持仓；每张表用单条 SQL，失败保留完整备份供重试。 */
 export async function restoreBackup(input: unknown) {
   const backup = validateBackup(input);
-  const before = await readWorkspace();
-  const ids = new Set(before.ledger.map((t) => t.id));
-  computeLedger([...before.ledger, ...backup.workspace.ledger.filter((t) => !ids.has(t.id))]);
-  if (isTauri()) {
-    const db = await getDb();
-    for (const key of Object.keys(TABLES) as (keyof Tables)[]) {
-      const cols = TABLES[key];
-      for (const row of backup.tables[key]) {
-        const params = cols.map((c) => row[c]);
-        const same = cols.map((c, i) => `${c} IS $${i + 1}`).join(' AND ');
-        await db.execute(
-          `INSERT OR IGNORE INTO ${key} (${cols.join(',')}) SELECT ${cols.map((_, i) => `$${i + 1}`).join(',')} WHERE NOT EXISTS (SELECT 1 FROM ${key} WHERE ${same})`,
-          params,
-        );
+  await updateWorkspace(
+    (current) => {
+      const merged = { ...emptyWorkspace(), ...current };
+      for (const k of ['notes', 'ledger', 'documents', 'events', 'savedScreens'] as const) {
+        const existing = new Set(current[k].map((x) => x.id));
+        (merged[k] as { id: string }[]) = [
+          ...current[k],
+          ...backup.workspace[k].filter((x) => !existing.has(x.id)),
+        ];
       }
-    }
-    const store = await getStore();
-    if (Array.isArray(backup.watchlist)) {
-      const current = (await store.get<{ sym: string }[]>('watchlist')) ?? [];
-      const incoming = backup.watchlist.filter(
-        (x): x is { sym: string; name: string } =>
-          !!x && typeof x.sym === 'string' && typeof x.name === 'string',
-      );
-      await store.set('watchlist', [
-        ...current,
-        ...incoming.filter((x) => !current.some((c) => c.sym === x.sym)),
-      ]);
-    }
-    if (backup.alerts && typeof backup.alerts === 'object')
-      await store.set('price_alerts', {
-        ...Object.fromEntries(
-          Object.entries(backup.alerts).filter(
-            ([, v]) =>
-              v &&
-              typeof v === 'object' &&
-              typeof (v as { symbol?: unknown }).symbol === 'string' &&
-              typeof (v as { enabled?: unknown }).enabled === 'boolean' &&
-              ['upperLimit', 'lowerLimit'].every(
-                (k) =>
-                  (v as Record<string, unknown>)[k] === undefined ||
-                  (typeof (v as Record<string, unknown>)[k] === 'number' &&
-                    Number.isFinite((v as Record<string, number>)[k])),
-              ),
+      computeLedger(merged.ledger);
+      merged.pricing = { ...backup.workspace.pricing, ...current.pricing };
+      merged.peers = [...new Set([...current.peers, ...backup.workspace.peers])];
+      merged.snapshots = { ...current.snapshots };
+      for (const [symbol, rows] of Object.entries(backup.workspace.snapshots)) {
+        if (!Array.isArray(rows)) throw new Error('Invalid snapshot history');
+        const existing = current.snapshots[symbol] ?? [];
+        merged.snapshots[symbol] = [
+          ...existing,
+          ...rows.filter((r) => !existing.some((e) => e.capturedAt === r.capturedAt)),
+        ]
+          .sort((a, b) => a.capturedAt - b.capturedAt)
+          .slice(-200);
+      }
+      return merged;
+    },
+    async (research) => {
+      const records: Record<string, unknown> = { research };
+      if (Array.isArray(backup.watchlist)) {
+        const current = (await readPreference<{ sym: string }[]>('watchlist')) ?? [];
+        const incoming = backup.watchlist.filter(
+          (x): x is { sym: string; name: string } =>
+            !!x && typeof x.sym === 'string' && typeof x.name === 'string',
+        );
+        records.watchlist = [
+          ...current,
+          ...incoming.filter((x) => !current.some((c) => c.sym === x.sym)),
+        ];
+      }
+      if (backup.alerts && typeof backup.alerts === 'object')
+        records.price_alerts = {
+          ...Object.fromEntries(
+            Object.entries(backup.alerts).filter(
+              ([, v]) =>
+                v &&
+                typeof v === 'object' &&
+                typeof (v as { symbol?: unknown }).symbol === 'string' &&
+                typeof (v as { enabled?: unknown }).enabled === 'boolean' &&
+                ['upperLimit', 'lowerLimit'].every(
+                  (k) =>
+                    (v as Record<string, unknown>)[k] === undefined ||
+                    (typeof (v as Record<string, unknown>)[k] === 'number' &&
+                      Number.isFinite((v as Record<string, number>)[k])),
+                ),
+            ),
           ),
-        ),
-        ...((await store.get('price_alerts')) as object),
-      });
-    await store.save();
-  }
-  await updateWorkspace((current) => {
-    const merged = { ...emptyWorkspace(), ...current };
-    for (const k of ['notes', 'ledger', 'documents', 'events', 'savedScreens'] as const) {
-      const existing = new Set(current[k].map((x) => x.id));
-      (merged[k] as { id: string }[]) = [
-        ...current[k],
-        ...backup.workspace[k].filter((x) => !existing.has(x.id)),
-      ];
-    }
-    computeLedger(merged.ledger);
-    merged.pricing = { ...backup.workspace.pricing, ...current.pricing };
-    merged.peers = [...new Set([...current.peers, ...backup.workspace.peers])];
-    merged.snapshots = { ...current.snapshots };
-    for (const [symbol, rows] of Object.entries(backup.workspace.snapshots)) {
-      if (!Array.isArray(rows)) throw new Error('Invalid snapshot history');
-      const existing = current.snapshots[symbol] ?? [];
-      merged.snapshots[symbol] = [
-        ...existing,
-        ...rows.filter((r) => !existing.some((e) => e.capturedAt === r.capturedAt)),
-      ]
-        .sort((a, b) => a.capturedAt - b.capturedAt)
-        .slice(-200);
-    }
-    return merged;
-  });
+          ...((await readPreference('price_alerts')) as object),
+        };
+      await (await getDb()).execute(
+        'INSERT INTO backup_restore(payload, timestamp) VALUES ($1, $2)',
+        [JSON.stringify({ tables: backup.tables, records }), Date.now()],
+      );
+      notifyRestore();
+    },
+  );
 }

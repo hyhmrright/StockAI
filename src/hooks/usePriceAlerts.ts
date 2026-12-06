@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
-import { getStore } from '../lib/store';
+import { readPreference, writePreference, onRestore } from '../lib/research-preferences';
 
 export interface PriceAlert {
   symbol: string;
@@ -16,22 +16,20 @@ export function usePriceAlerts() {
   useEffect(() => {
     async function init() {
       try {
-        const store = await getStore();
-        const saved = await store.get<Record<string, PriceAlert>>(STORE_KEY);
+        const saved = await readPreference<Record<string, PriceAlert>>(STORE_KEY);
         if (saved) setAlerts(saved);
       } catch (e) {
         console.error('加载价格提醒失败:', e);
       }
     }
     init();
+    return onRestore(init);
   }, []);
 
   async function persist(next: Record<string, PriceAlert>) {
     setAlerts(next);
     try {
-      const store = await getStore();
-      await store.set(STORE_KEY, next);
-      await store.save();
+      await writePreference(STORE_KEY, next);
     } catch (e) {
       console.error('保存价格提醒失败:', e);
     }

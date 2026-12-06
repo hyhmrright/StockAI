@@ -1,12 +1,11 @@
 import { readWorkspace, updateWorkspace } from './research-store';
-import { getStore } from './store';
+import { readPreference } from './research-preferences';
 import { fetchMarketBundle, fetchAnnouncements } from './ipc';
 import { snapshotEvents } from './research-changes';
 import type { ResearchEvent } from '../../shared/types';
 /** 用户显式刷新关注列表；只抓材料，不自动调用模型。 */
 export async function refreshResearchEvents() {
-  const store = await getStore();
-  const watchlist = (await store.get<{ sym: string }[]>('watchlist')) ?? [];
+  const watchlist = (await readPreference<{ sym: string }[]>('watchlist')) ?? [];
   const state = await readWorkspace();
   const events: ResearchEvent[] = [];
   let failed = 0;

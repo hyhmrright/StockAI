@@ -388,6 +388,12 @@ pub fn run() {
             sql: include_str!("../migrations/006_analysis_identity.sql"),
             kind: MigrationKind::Up,
         },
+        Migration {
+            version: 7,
+            description: "atomic backup restore",
+            sql: include_str!("../migrations/007_backup_restore.sql"),
+            kind: MigrationKind::Up,
+        },
     ];
 
     let mut builder = tauri::Builder::default().manage(RunningJobs::default());
