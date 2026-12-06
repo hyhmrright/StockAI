@@ -93,3 +93,49 @@ it('keeps newest events and local read state across capped restores and a price 
     ...local.slice(0, -2),
   ]);
 });
+
+describe('invalid import is atomic', () => {
+  const buy = {
+    id: 'x',
+    account: 'a',
+    symbol: 'A',
+    currency: 'USD',
+    kind: 'buy',
+    date: '2026-01-01',
+    shares: 10,
+    price: 100,
+    fees: 1,
+    amount: 0,
+    note: '',
+  } as const;
+  const news = { title: 'Report', source: 'wire', date: '', url: '', content: '' };
+  beforeEach(async () => {
+    localStorage.clear();
+    await updateWorkspace((s) => ({ ...s, peers: ['local'] }));
+  });
+  it('rejects duplicate IDs within a file, but permits replay of a valid buy', async () => {
+    const local = await readWorkspace();
+    const b = await createBackup();
+    b.workspace.peers = ['incoming'];
+    b.workspace.ledger = [buy, buy];
+    await expect(restoreBackup(b)).rejects.toThrow('Duplicate transaction ID');
+    expect(await readWorkspace()).toEqual(local);
+    b.workspace.ledger = [buy];
+    await restoreBackup(b);
+    await restoreBackup(b);
+    expect((await readWorkspace()).ledger).toEqual([buy]);
+  });
+  it.each([null, {}, { ...news, title: ' ' }, { ...news, url: 3 }, { ...news, content: null }])(
+    'rejects broken news %j',
+    async (bad) => {
+      const local = await readWorkspace();
+      const b = await createBackup();
+      b.workspace.ledger = [buy];
+      Object.assign(b.workspace.snapshots, {
+        A: [{ symbol: 'A', capturedAt: 1, news: [news, bad] }],
+      });
+      await expect(restoreBackup(b)).rejects.toThrow('Invalid snapshots');
+      expect(await readWorkspace()).toEqual(local);
+    },
+  );
+});

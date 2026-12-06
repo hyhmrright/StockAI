@@ -1,4 +1,22 @@
-import type { ResearchSnapshot, ResearchEvent } from '../../shared/types';
+import type { ResearchSnapshot, ResearchEvent, StockNews } from '../../shared/types';
+export function isStockNews(value: unknown): value is StockNews {
+  if (!value || typeof value !== 'object') return false;
+  const item = value as Partial<StockNews>;
+  return (
+    typeof item.title === 'string' &&
+    item.title.trim().length > 0 &&
+    typeof item.url === 'string' &&
+    typeof item.source === 'string' &&
+    typeof item.date === 'string' &&
+    typeof item.content === 'string'
+  );
+}
+
+// Older imports may contain malformed news. Skip only those entries.
+function newsOf(snapshot: ResearchSnapshot) {
+  return Array.isArray(snapshot.news) ? snapshot.news.filter(isStockNews) : [];
+}
+
 export interface ResearchChange {
   field: string;
   before: string;
@@ -24,8 +42,8 @@ export function compareResearch(
   add('fundamental', before.quant?.fundamental.signal, after.quant?.fundamental.signal);
   add('valuation', before.quant?.valuation?.signal, after.quant?.valuation?.signal);
   add('risk', before.quant?.risk?.riskLevel, after.quant?.risk?.riskLevel);
-  const seen = new Set(before.news.map((n) => n.url || n.title));
-  for (const n of after.news)
+  const seen = new Set(newsOf(before).map((n) => n.url || n.title));
+  for (const n of newsOf(after))
     if (!seen.has(n.url || n.title)) changes.push({ field: 'news', before: '—', after: n.title });
   if (before.deep && after.deep)
     for (const m of after.deep.masterSignals) {
@@ -40,7 +58,7 @@ export function snapshotEvents(
 ): ResearchEvent[] {
   const changes = compareResearch(before, after);
   const day = new Date(after.capturedAt).toISOString().slice(0, 10);
-  const events: ResearchEvent[] = after.news.map((n) => ({
+  const events: ResearchEvent[] = newsOf(after).map((n) => ({
     id: `news:${after.symbol}:${n.url || n.title}`,
     symbol: after.symbol,
     title: n.title,

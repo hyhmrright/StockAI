@@ -155,3 +155,7 @@ describe('边界与异常输入', () => {
     expect(vwap([10], [10], [10], [0])).toEqual([10]); // vSum=0 → typ 兜底
   });
 });
+
+it('flat closes have neutral RSI after warmup', () => {
+  expect(rsi([10, 10, 10, 10], 2)).toEqual([null, null, 50, 50]);
+});

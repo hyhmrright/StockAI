@@ -145,8 +145,12 @@ export function parseLedgerCsv(text: string): LedgerTransaction[] {
     obj.id ||= crypto.randomUUID();
     return obj as unknown as LedgerTransaction;
   });
-  if (new Set(result.map((t) => t.id)).size !== result.length)
-    throw new Error('Duplicate transaction ID');
-  computeLedger(result);
+  validateLedgerImport(result);
   return result;
+}
+
+export function validateLedgerImport(rows: LedgerTransaction[]) {
+  if (new Set(rows.map((t) => t.id)).size !== rows.length)
+    throw new Error('Duplicate transaction ID');
+  computeLedger(rows);
 }

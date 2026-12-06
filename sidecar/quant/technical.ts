@@ -1,3 +1,4 @@
+import { computeRSI } from '../../shared/rsi';
 import { computeEMA, computeMACD } from '../../shared/macd';
 export { computeEMA, computeMACD };
 import type { KlinePoint } from '../../shared/types';
@@ -31,31 +32,7 @@ const SIGNAL_THRESHOLD = {
   composite: 15,
 } as const;
 
-export function computeRSI(closes: number[], period: number): number[] {
-  const result: number[] = new Array(closes.length).fill(50);
-  if (closes.length < period + 1) return result;
-
-  let avgGain = 0;
-  let avgLoss = 0;
-
-  for (let i = 1; i <= period; i++) {
-    const change = closes[i] - closes[i - 1];
-    if (change > 0) avgGain += change;
-    else avgLoss -= change;
-  }
-  avgGain /= period;
-  avgLoss /= period;
-
-  result[period] = avgLoss === 0 ? 100 : 100 - 100 / (1 + avgGain / avgLoss);
-
-  for (let i = period + 1; i < closes.length; i++) {
-    const change = closes[i] - closes[i - 1];
-    avgGain = (avgGain * (period - 1) + Math.max(change, 0)) / period;
-    avgLoss = (avgLoss * (period - 1) + Math.max(-change, 0)) / period;
-    result[i] = avgLoss === 0 ? 100 : 100 - 100 / (1 + avgGain / avgLoss);
-  }
-  return result;
-}
+export { computeRSI };
 
 export function computeBollingerBands(
   closes: number[],
@@ -168,8 +145,16 @@ function meanReversion(closes: number[]): SubSignal {
   if (rsiVal < 30) score += 40;
   else if (rsiVal > 70) score -= 40;
 
-  if (price <= bbLast.lower) score += 40;
-  else if (price >= bbLast.upper) score -= 40;
+  const position =
+    bbLast.lower === bbLast.upper
+      ? 'within'
+      : price <= bbLast.lower
+        ? 'below_lower'
+        : price >= bbLast.upper
+          ? 'above_upper'
+          : 'within';
+  if (position === 'below_lower') score += 40;
+  else if (position === 'above_upper') score -= 40;
 
   return {
     name: 'mean_reversion',
@@ -178,8 +163,7 @@ function meanReversion(closes: number[]): SubSignal {
     weight: 0.2,
     details: {
       rsi: Number(rsiVal.toFixed(1)),
-      bb_position:
-        price <= bbLast.lower ? 'below_lower' : price >= bbLast.upper ? 'above_upper' : 'within',
+      bb_position: position,
       bb_upper: Number(bbLast.upper.toFixed(2)),
       bb_middle: Number(bbLast.middle.toFixed(2)),
       bb_lower: Number(bbLast.lower.toFixed(2)),
