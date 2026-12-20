@@ -19,13 +19,7 @@ export interface ResearchSnapshot {
   deep?: DeepAnalysisResult;
 }
 export type TransactionKind =
-  | 'buy'
-  | 'sell'
-  | 'dividend'
-  | 'deposit'
-  | 'withdrawal'
-  | 'fee'
-  | 'split';
+  'buy' | 'sell' | 'dividend' | 'deposit' | 'withdrawal' | 'fee' | 'split';
 export interface LedgerTransaction {
   id: string;
   account: string;
